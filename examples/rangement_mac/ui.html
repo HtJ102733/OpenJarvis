@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rangement</title>
+<style>
+  :root {
+    --bg: #f5f5f7; --card: #ffffff; --text: #1d1d1f; --muted: #6e6e73;
+    --line: #e3e3e8; --accent: #0071e3; --accent-text: #fff;
+    --ok: #1f8f4e; --warn: #b25000; --chip: #eef0f4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161618; --card: #232326; --text: #f5f5f7; --muted: #a1a1a6;
+      --line: #36363a; --accent: #2b8cff; --chip: #2e2e33;
+      --ok: #4cd987; --warn: #ffb35c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+  main { max-width: 780px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -.02em; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .card { background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button { font: inherit; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--chip); color: var(--text); padding: 8px 14px; cursor: pointer; }
+  button:hover { filter: brightness(.97); }
+  button.primary { background: var(--accent); color: var(--accent-text);
+    border-color: transparent; font-weight: 600; padding: 10px 20px; }
+  button.sel { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .path { margin-top: 12px; font-family: ui-monospace, Menlo, monospace;
+    font-size: 13px; color: var(--muted); word-break: break-all; }
+  label.opt { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0; }
+  label.opt small { display: block; color: var(--muted); }
+  select { font: inherit; padding: 4px 6px; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--card); color: var(--text); }
+  .group { border-top: 1px solid var(--line); padding: 10px 0; }
+  .group:first-child { border-top: 0; }
+  .group summary { cursor: pointer; display: flex; justify-content: space-between;
+    font-weight: 600; list-style: none; }
+  .group summary::-webkit-details-marker { display: none; }
+  .group summary .n { color: var(--muted); font-weight: 400; }
+  .group ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted);
+    font-size: 13px; max-height: 220px; overflow: auto; }
+  .group li span { opacity: .7; }
+  .msg { padding: 12px 14px; border-radius: 10px; background: var(--chip);
+    margin-bottom: 12px; }
+  .msg.ok { color: var(--ok); } .msg.warn { color: var(--warn); }
+  .hist { display: flex; justify-content: space-between; gap: 8px;
+    padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .hist:first-child { border-top: 0; }
+  .muted { color: var(--muted); }
+  .spinner { display: inline-block; width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid var(--muted); border-top-color: transparent;
+    animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🗂️ Rangement</h1>
+  <p class="sub">Votre agent de rangement. Il vous montre d'abord ce qu'il compte faire,
+    ne supprime jamais rien, et chaque rangement peut être annulé.</p>
+
+  <section class="card">
+    <h2>1 · Quel dossier ranger ?</h2>
+    <div class="row" id="quick"></div>
+    <div class="path" id="path">Aucun dossier choisi.</div>
+  </section>
+
+  <section class="card">
+    <h2>2 · Options</h2>
+    <label class="opt"><input type="checkbox" id="dup" checked>
+      <div>Mettre les doublons de côté<small>Les copies identiques vont dans « Doublons » pour que vous puissiez les vérifier.</small></div></label>
+    <label class="opt"><span style="min-width:16px"></span>
+      <div>Classer aussi par date :
+        <select id="dates"><option value="none">non</option><option value="year">par année</option><option value="month">par année puis mois</option></select></div></label>
+    <label class="opt"><input type="checkbox" id="ai">
+      <div>Tri intelligent par thème (IA locale)<small>Range vos documents en Factures, Impôts, Travail… grâce à <b>Ollama</b>, sur votre Mac, sans rien envoyer sur Internet.
+        Modèle : <input id="model" value="llama3.2" size="12" style="font:inherit;font-size:12px"></small></div></label>
+    <div class="row" style="margin-top:14px">
+      <button class="primary" id="analyse" disabled>Analyser le dossier</button>
+    </div>
+  </section>
+
+  <section class="card" id="result" hidden>
+    <h2>3 · Aperçu</h2>
+    <div id="resmsg"></div>
+    <div id="groups"></div>
+    <div class="row" style="margin-top:14px">
+      <button class="primary" id="apply">Ranger maintenant</button>
+      <button id="cancel">Annuler</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Rangement automatique</h2>
+    <div id="auto"></div>
+  </section>
+
+  <section class="card">
+    <h2>Historique</h2>
+    <div id="history" class="muted">Aucun rangement pour l'instant.</div>
+  </section>
+</main>
+<script>
+const TOKEN = "__TOKEN__";
+const $ = (id) => document.getElementById(id);
+let folder = null, plan = null, autoState = {};
+
+async function api(path, body = {}) {
+  let r;
+  try { r = await fetch(path, { method: "POST", headers: { "X-Token": TOKEN,
+    "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  } catch { throw new Error("L'application Rangement est fermée. Relancez-la depuis vos Applications."); }
+  const data = await r.json();
+  if (data.error) throw new Error(data.error);
+  return data;
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const base = (p) => p.split("/").filter(Boolean).pop();
+
+function setFolder(p, btn) {
+  folder = p; $("path").textContent = p; $("analyse").disabled = false;
+  document.querySelectorAll("#quick button").forEach((b) => b.classList.toggle("sel", b === btn));
+  $("result").hidden = true;
+}
+
+async function init() {
+  const d = await api("/api/init");
+  for (const q of d.quick) {
+    const b = document.createElement("button");
+    b.textContent = q.label; b.onclick = () => setFolder(q.path, b);
+    $("quick").append(b);
+  }
+  const other = document.createElement("button");
+  other.textContent = "Autre dossier…";
+  other.onclick = async () => { const r = await api("/api/pick"); if (r.path) setFolder(r.path, other); };
+  $("quick").append(other);
+  renderAuto(d.auto); loadHistory();
+}
+
+$("analyse").onclick = async () => {
+  $("result").hidden = false; $("groups").innerHTML = "";
+  $("resmsg").innerHTML = `<div class="msg"><span class="spinner"></span>Analyse en cours…${$("ai").checked ? " (l'IA peut prendre une minute)" : ""}</div>`;
+  $("apply").hidden = true;
+  try {
+    plan = await api("/api/plan", { folder, dates: $("dates").value,
+      duplicates: $("dup").checked, ai: $("ai").checked, model: $("model").value });
+    renderPlan();
+  } catch (e) { $("resmsg").innerHTML = `<div class="msg warn">${esc(e.message)}</div>`; }
+};
+
+function renderPlan() {
+  let msg = "";
+  if (plan.ai_error) msg += `<div class="msg warn">${esc(plan.ai_error)} Le tri par type est utilisé à la place.</div>`;
+  if (!plan.moves.length) {
+    $("resmsg").innerHTML = msg + `<div class="msg ok">Ce dossier est déjà rangé ✨</div>`;
+    return;
+  }
+  msg += `<div class="msg"><b>${plan.moves.length}</b> fichier(s) à ranger dans <b>${Object.keys(plan.summary).length}</b> dossier(s).` +
+    (plan.skipped.length ? ` <span class="muted">${plan.skipped.length} ignoré(s) car en cours d'utilisation.</span>` : "") + `</div>`;
+  $("resmsg").innerHTML = msg;
+  const groups = {};
+  for (const m of plan.moves) {
+    const rel = m.dst.slice(plan.root.length + 1);
+    const dir = rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : ".";
+    (groups[dir] ||= []).push(m);
+  }
+  $("groups").innerHTML = Object.entries(groups).sort((a, b) => b[1].length - a[1].length).map(([dir, ms]) =>
+    `<details class="group"><summary>📁 ${esc(dir)} <span class="n">${ms.length} fichier(s) ▸</span></summary><ul>` +
+    ms.map((m) => `<li>${esc(base(m.src))} <span>— ${esc(m.reason)}</span></li>`).join("") + `</ul></details>`).join("");
+  $("apply").hidden = false;
+}
+
+$("apply").onclick = async () => {
+  $("apply").disabled = true;
+  try {
+    const r = await api("/api/apply", { plan });
+    $("groups").innerHTML = "";
+    $("resmsg").innerHTML = `<div class="msg ok">✅ ${r.moved} fichier(s) rangé(s). Vous pouvez annuler depuis l'historique ci-dessous.</div>` +
+      (r.errors.length ? `<div class="msg warn">${r.errors.map(esc).join("<br>")}</div>` : "") +
+      `<div class="row"><button onclick="api('/api/reveal',{path:folder})">Ouvrir dans le Finder</button></div>`;
+    $("apply").hidden = true;
+    loadHistory();
+  } catch (e) { $("resmsg").innerHTML = `<div class="msg warn">${esc(e.message)}</div>`; }
+  $("apply").disabled = false;
+};
+$("cancel").onclick = () => { $("result").hidden = true; plan = null; };
+
+async function loadHistory() {
+  const { items } = await api("/api/history");
+  if (!items.length) return;
+  $("history").classList.remove("muted");
+  $("history").innerHTML = items.slice(0, 15).map((h) =>
+    `<div class="hist"><div>${esc(new Date(h.date).toLocaleString("fr-FR"))} — <b>${esc(base(h.root))}</b> · ${h.count} fichier(s)</div>` +
+    (h.undone ? `<span class="muted">annulé</span>` : `<button data-id="${esc(h.id)}">Annuler</button>`) + `</div>`).join("");
+  $("history").querySelectorAll("button").forEach((b) => b.onclick = async () => {
+    if (!confirm("Remettre tous ces fichiers à leur place d'origine ?")) return;
+    const r = await api("/api/undo", { id: b.dataset.id });
+    alert(`${r.restored} fichier(s) remis en place.` + (r.errors.length ? "\n\n" + r.errors.join("\n") : ""));
+    loadHistory();
+  });
+}
+
+function renderAuto(s) {
+  autoState = s;
+  $("auto").innerHTML = s.enabled
+    ? `<p>✅ Activé : <b>${esc(s.folder)}</b> est rangé chaque jour à 18 h (tri par type, doublons mis de côté).</p><button id="autobtn">Désactiver</button>`
+    : `<p class="muted">Rangez automatiquement le dossier choisi ci-dessus tous les jours à 18 h. Idéal pour Téléchargements.</p><button id="autobtn">Activer pour le dossier choisi</button>`;
+  $("autobtn").onclick = async () => {
+    try {
+      if (s.enabled) renderAuto(await api("/api/auto", {}));
+      else if (!folder) alert("Choisissez d'abord un dossier.");
+      else if (confirm(`Ranger « ${base(folder)} » automatiquement chaque jour ?`)) renderAuto(await api("/api/auto", { folder }));
+    } catch (e) { alert(e.message); }
+  };
+}
+
+setInterval(() => api("/api/ping").catch(() => {}), 20000);
+init().catch((e) => document.body.prepend(e.message));
+</script>
+</body>
+</html>
