@@ -45,6 +45,9 @@ PL
 ICON=/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/GenericFolderIcon.icns
 [ -f "$ICON" ] && cp "$ICON" "$APP/Contents/Resources/AppIcon.icns"
 
+# Retire le marquage « téléchargé d'Internet » pour que macOS ouvre l'app.
+xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
+
 echo "✅ Rangement est installé dans : $APP"
 echo "   Vous le trouverez dans le Launchpad / Spotlight (tapez « Rangement »)."
 open "$APP"

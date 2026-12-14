@@ -18,7 +18,9 @@ Aucune installation à faire en plus : l'app utilise le Python fourni par macOS.
 
 1. Téléchargez ce dossier `rangement_mac` sur votre Mac.
 2. Double-cliquez sur **`installer.command`**.
-   - Si macOS bloque le fichier : clic droit → **Ouvrir** → **Ouvrir**.
+   - Si macOS affiche « Élément non ouvert » : cliquez sur **Terminé**, ouvrez l'app
+     **Terminal** et collez :
+     `xattr -dr com.apple.quarantine ~/Downloads/rangement_mac && bash ~/Downloads/rangement_mac/installer.command`
    - Si macOS propose d'installer les « outils de ligne de commande », acceptez puis relancez.
 3. L'app **Rangement** est maintenant dans vos Applications (cherchez « Rangement » dans Spotlight).
 
