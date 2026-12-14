@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import plistlib
 import secrets
+import shlex
 import subprocess
 import sys
 import threading
@@ -51,32 +52,49 @@ def quick_folders() -> list[dict]:
             for label, d in names if (home / d).is_dir()]
 
 
+AUTO_SCRIPT = organizer.APP_DIR / "auto.command"
+AUTO_FOLDER = organizer.APP_DIR / "auto_folder.txt"
+
+
 def auto_status() -> dict:
     plist = LAUNCH_AGENTS / f"{AUTO_LABEL}.plist"
     if not plist.exists():
         return {"enabled": False}
-    data = plistlib.loads(plist.read_bytes())
-    return {"enabled": True, "folder": data["ProgramArguments"][2]}
+    try:
+        folder = AUTO_FOLDER.read_text(encoding="utf-8")
+    except OSError:
+        folder = "?"
+    return {"enabled": True, "folder": folder}
 
 
 def set_auto(folder: str | None) -> dict:
-    """Active (folder) ou désactive (None) le rangement quotidien à 18 h."""
+    """Active (folder) ou désactive (None) le rangement quotidien à 18 h.
+
+    La tâche ouvre le Terminal (qui a l'accès aux dossiers) en arrière-plan
+    pour lancer le rangement, puis le Terminal affiche le résultat.
+    """
     plist = LAUNCH_AGENTS / f"{AUTO_LABEL}.plist"
     subprocess.run(["launchctl", "unload", str(plist)], capture_output=True)
     if folder is None:
         plist.unlink(missing_ok=True)
         return auto_status()
     organizer.build_plan(folder)  # valide le dossier (lève une erreur sinon)
-    LAUNCH_AGENTS.mkdir(parents=True, exist_ok=True)
-    log = organizer.APP_DIR / "auto.log"
     organizer.APP_DIR.mkdir(parents=True, exist_ok=True)
+    log = organizer.APP_DIR / "auto.log"
+    AUTO_SCRIPT.write_text(
+        "#!/bin/bash\n"
+        "echo \"🗂️  Rangement automatique\"\n"
+        f"/usr/bin/python3 {shlex.quote(str(HERE / 'organizer.py'))} "
+        f"{shlex.quote(folder)} --apply 2>&1 | tee -a {shlex.quote(str(log))}\n",
+        encoding="utf-8")
+    AUTO_SCRIPT.chmod(0o755)
+    AUTO_FOLDER.write_text(folder, encoding="utf-8")
+    LAUNCH_AGENTS.mkdir(parents=True, exist_ok=True)
     plist.write_bytes(plistlib.dumps({
         "Label": AUTO_LABEL,
-        "ProgramArguments": [sys.executable, str(HERE / "organizer.py"),
-                             folder, "--apply"],
+        "ProgramArguments": ["/usr/bin/open", "-g", "-a", "Terminal",
+                             str(AUTO_SCRIPT)],
         "StartCalendarInterval": {"Hour": 18, "Minute": 0},
-        "StandardOutPath": str(log),
-        "StandardErrorPath": str(log),
     }))
     subprocess.run(["launchctl", "load", str(plist)], capture_output=True)
     return auto_status()
@@ -118,6 +136,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "requête invalide"}, 400)
         try:
             self._json(self._route(self.path, body))
+        except PermissionError as exc:
+            self._json({"error": (
+                f"macOS refuse l'accès à « {Path(exc.filename or '').name or 'ce dossier'} ». "
+                "Ouvrez Réglages Système → Confidentialité et sécurité → "
+                "Accès complet au disque, activez Terminal, puis relancez "
+                "Rangement.")}, 400)
         except Exception as exc:  # affiché proprement dans l'interface
             self._json({"error": str(exc)}, 400)
 

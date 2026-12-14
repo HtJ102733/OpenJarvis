@@ -14,22 +14,34 @@ fi
 if ! cat organizer.py app.py ui.html >/dev/null 2>&1; then
   echo ""
   echo "❌ macOS empêche le Terminal de lire ce dossier."
-  echo "   Réglages Système → Confidentialité et sécurité → Fichiers et dossiers"
-  echo "   → Terminal → activez « Dossier Téléchargements »."
+  echo "   Réglages Système → Confidentialité et sécurité → Accès complet au disque"
+  echo "   → activez l'interrupteur de Terminal."
   echo "   Puis quittez le Terminal (⌘Q) et relancez l'installation."
   exit 1
 fi
 
 APP="$HOME/Applications/Rangement.app"
+pkill -f "Rangement.app/Contents/Resources/app.py" 2>/dev/null || true
+rm -f "$HOME/.rangement/port"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp organizer.py app.py ui.html "$APP/Contents/Resources/"
 
+# macOS n'autorise l'accès aux dossiers (Bureau, Téléchargements…) qu'aux
+# applications approuvées : on passe donc par le Terminal, qui a l'autorisation.
+cat > "$APP/Contents/Resources/Rangement.command" <<'SH'
+#!/bin/bash
+clear
+echo "🗂️  Rangement — laissez cette fenêtre ouverte pendant que vous rangez."
+echo ""
+/usr/bin/python3 "$(dirname "$0")/app.py"
+SH
+chmod +x "$APP/Contents/Resources/Rangement.command"
+
 cat > "$APP/Contents/MacOS/Rangement" <<'SH'
 #!/bin/bash
 RES="$(cd "$(dirname "$0")/../Resources" && pwd)"
-mkdir -p "$HOME/.rangement"
-nohup /usr/bin/python3 "$RES/app.py" >>"$HOME/.rangement/app.log" 2>&1 &
+open -a Terminal "$RES/Rangement.command"
 SH
 chmod +x "$APP/Contents/MacOS/Rangement"
 mkdir -p "$HOME/.rangement"
@@ -59,4 +71,5 @@ xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
 
 echo "✅ Rangement est installé dans : $APP"
 echo "   Vous le trouverez dans le Launchpad / Spotlight (tapez « Rangement »)."
+echo "   Gardez « Accès complet au disque » activé pour Terminal : Rangement en a besoin."
 open "$APP"

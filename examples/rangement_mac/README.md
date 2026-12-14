@@ -24,8 +24,9 @@ Aucune installation à faire en plus : l'app utilise le Python fourni par macOS.
    - Si macOS propose d'installer les « outils de ligne de commande », acceptez puis relancez.
 3. L'app **Rangement** est maintenant dans vos Applications (cherchez « Rangement » dans Spotlight).
 
-La première fois que vous rangez Téléchargements, Bureau ou Documents, macOS vous demande
-l'autorisation d'y accéder : cliquez sur **Autoriser**.
+**Important :** Rangement passe par l'app Terminal pour accéder à vos dossiers.
+Activez-la dans **Réglages Système → Confidentialité et sécurité → Accès complet au disque → Terminal**.
+Une fenêtre Terminal reste ouverte pendant que vous utilisez Rangement : c'est normal.
 
 ## Utilisation
 
