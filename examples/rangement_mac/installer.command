@@ -11,6 +11,15 @@ if ! /usr/bin/python3 -c "import sys; assert sys.version_info >= (3, 9)" 2>/dev/
   exit 1
 fi
 
+if ! cat organizer.py app.py ui.html >/dev/null 2>&1; then
+  echo ""
+  echo "❌ macOS empêche le Terminal de lire ce dossier."
+  echo "   Réglages Système → Confidentialité et sécurité → Fichiers et dossiers"
+  echo "   → Terminal → activez « Dossier Téléchargements »."
+  echo "   Puis quittez le Terminal (⌘Q) et relancez l'installation."
+  exit 1
+fi
+
 APP="$HOME/Applications/Rangement.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
